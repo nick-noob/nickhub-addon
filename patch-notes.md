@@ -43,7 +43,7 @@ These are open, or are limits of the WoW Forever client rather than bugs we can 
 - **Tab title:** it reads "<name> wins the race to 60".
 - **Profile:** the winner's profile gets a champion badge.
 - **Preview:** `nickhub.com/?preview-win` shows all of it early, with the current leader standing in.
-- **Podium:** the top of the page shows a gold, silver and bronze podium. It holds the current top three during the race, and the finishers once people hit 60. Each name appears once, even while a character has a duplicate entry.
+- **Podium:** the top of the page shows a gold, silver and bronze podium. It's centred under a "Current standings" heading, which becomes "Final podium" once all three spots have hit 60. It holds the current top three during the race, and the finishers once people hit 60. Each name appears once, even while a character has a duplicate entry.
 
 ---
 

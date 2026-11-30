@@ -133,7 +133,11 @@ h1 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(36p
 .sub { color: var(--text-2); margin: 10px 0 0; font-size: 16px; }
 
 /* podium: 2nd, 1st, 3rd left to right; the list itself stays in place order for screen readers */
-.podium { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; margin: 22px 0 0; padding: 0; max-width: 720px; }
+.podium-wrap { max-width: 720px; margin: 28px auto 0; }
+.podium-wrap[hidden] { display: none; }
+.podium-label { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; font: 600 12px/1.4 "IBM Plex Sans", system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.podium-label::before, .podium-label::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.podium { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; margin: 0; padding: 0; }
 .podium li { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
 .podium .p1 { order: 2; } .podium .p2 { order: 1; } .podium .p3 { order: 3; }
 .podium .medal { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--m); color: var(--m); font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 18px; background: var(--surface); }
@@ -146,7 +150,6 @@ h1 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(36p
 .podium .step b { font-family: Cinzel, Georgia, serif; font-size: clamp(26px, 6vw, 36px); line-height: 1; font-variant-numeric: lining-nums; }
 .podium .step small { font-size: 12px; color: var(--text-2); margin-top: 4px; }
 .podium .p1 { --m: var(--gold); } .podium .p2 { --m: var(--silver); } .podium .p3 { --m: var(--bronze); }
-.podium[hidden] { display: none; }
 
 /* champion: replaces the plain banner once someone hits 60 */
 .champ { position: relative; overflow: hidden; margin-top: 20px; padding: 18px 20px; border-radius: 14px; background: var(--gold-soft); border: 1px solid var(--gold); }
@@ -242,7 +245,10 @@ footer a { color: inherit; }
     <p class="eyebrow">WoW Forever · Race to 60</p>
     <h1>The race to 60</h1>
     <p class="sub" id="sub">First to level 60 wins.</p>
-    <ol class="podium" id="podium" aria-label="Podium" hidden></ol>
+    <section class="podium-wrap" id="podiumWrap" hidden>
+      <h2 class="podium-label" id="podiumLabel">Current standings</h2>
+      <ol class="podium" id="podium" aria-labelledby="podiumLabel"></ol>
+    </section>
     <section class="champ" id="champ" hidden aria-live="polite"></section>
   </section>
 
@@ -364,7 +370,9 @@ footer a { color: inherit; }
   function renderPodium(ranked) {
     const seen = new Set(), top = ranked.filter((c) => !seen.has(slug(c.name)) && seen.add(slug(c.name))).slice(0, 3);
     const box = $("podium");
-    box.hidden = !top.length;
+    $("podiumWrap").hidden = !top.length;
+    // "Final" once every spot on it belongs to someone who has hit 60
+    $("podiumLabel").textContent = top.length === 3 && top.every((c) => c.reached60) ? "Final podium" : "Current standings";
     box.innerHTML = top.map((c, i) => {
       const done = (c.level || 0) >= 60 && c.reached60;
       const status = done ? `hit 60 ${new Date(c.reached60 * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
@@ -425,7 +433,7 @@ footer a { color: inherit; }
     if (!ranked.length) {
       $("board").innerHTML = `<div class="empty"><b>No racers on the board yet</b>Everyone appears here after their first /nh sync. Want a peek? Here's a <a href="/racer?demo">sample racer profile</a>.</div>`;
       $("sub").textContent = "First to level 60 wins.";
-      $("podium").hidden = true;
+      $("podiumWrap").hidden = true;
       return;
     }
     const first = champion(ranked);
