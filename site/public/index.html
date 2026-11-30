@@ -266,6 +266,8 @@ footer a { color: inherit; }
   const fmtInt = (n) => (n ?? 0).toLocaleString();
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const cap = (s) => { s = (s || "").toString(); return s.toUpperCase() === s ? s.charAt(0) + s.slice(1).toLowerCase() : s.replace(/([a-z])([A-Z])/g, "$1 $2"); };
+  // the game's race codes are mostly the names players know, except Undead, which WoW calls "Scourge"
+  const raceName = (r) => (r === "Scourge" ? "Undead" : cap(r));
   const ago = (t) => {
     const s = Date.now() / 1000 - t;
     if (s < 90) return "just now";
@@ -370,7 +372,7 @@ footer a { color: inherit; }
       return `<li class="p${i + 1}" aria-label="${esc(`${ordinal(i + 1)} place: ${c.name}, level ${c.level || 0}`)}">
         <span class="medal" aria-hidden="true">${i + 1}</span>
         <a class="name" href="/${slug(c.name)}">${esc(c.name)}</a>
-        <span class="what">${esc(`${cap(c.race)} ${cap(c.class)}`.trim())}</span>
+        <span class="what">${esc(`${raceName(c.race)} ${cap(c.class)}`.trim())}</span>
         <div class="step"><b>${c.level || 0}</b><small>${esc(status)}</small></div>
       </li>`;
     }).join("");
@@ -393,7 +395,7 @@ footer a { color: inherit; }
         <span class="crown">${CROWN}</span>
         <div><p class="tag">${first.preview ? "Preview · nobody has hit 60 yet" : "Champion of the race to 60"}</p>
           <h2><a href="/${slug(first.name)}">${esc(first.name)}</a></h2>
-          <p class="what">${esc(`${cap(first.race)} ${cap(first.class)}`.trim())} · hit level 60 on ${esc(when(first.reached60))}</p></div>
+          <p class="what">${esc(`${raceName(first.race)} ${cap(first.class)}`.trim())} · hit level 60 on ${esc(when(first.reached60))}</p></div>
       </div>
       <div class="stats">${stats.map(([v, k]) => `<div><b>${esc(v)}</b><small>${esc(k)}</small></div>`).join("")}</div>
       <div class="foot"><span>${finishers > 1 ? `${finishers} racers have finished.` : "Everyone else is still racing for the podium."}</span>
@@ -434,7 +436,7 @@ footer a { color: inherit; }
       const pct = !done && c.xpMax ? Math.min(100, ((c.xp || 0) / c.xpMax) * 100) : 0;
       const cells = Array.from({ length: 60 }, (_, n) =>
         n + 1 < lv || done ? '<i class="on"></i>' : n + 1 === lv ? `<i><u style="width:${pct.toFixed(0)}%"></u></i>` : "<i></i>").join("");
-      const bits = [`${cap(c.race)} ${cap(c.class)}`.trim(), c.zone, c.updatedAt ? `synced ${ago(c.updatedAt)}` : ""].filter(Boolean);
+      const bits = [`${raceName(c.race)} ${cap(c.class)}`.trim(), c.zone, c.updatedAt ? `synced ${ago(c.updatedAt)}` : ""].filter(Boolean);
       const won = c === first;
       const note = won ? "Champion" : done ? `Finished ${ordinal(i + 1)} · ${new Date(c.reached60 * 1000).toLocaleDateString()}` : `${pct.toFixed(0)}% to ${lv + 1}`;
       return `<a class="racer${i === 0 ? " lead" : ""}${won ? " champion" : ""}" href="/${slug(c.name)}" style="--c:${colorOf(c)}" aria-label="${esc(`${c.name}, ${won ? "champion" : `rank ${i + 1}`}, level ${lv}`)}">

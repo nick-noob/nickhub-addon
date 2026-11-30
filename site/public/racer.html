@@ -272,6 +272,8 @@ footer { margin-top: 28px; color: var(--muted); font-size: 12px; text-align: cen
     return new Date(t * 1000).toLocaleDateString();
   };
   const cap = (s) => { s = (s || "").toString(); return s.toUpperCase() === s ? s.charAt(0) + s.slice(1).toLowerCase() : s.replace(/([a-z])([A-Z])/g, "$1 $2"); };
+  // the game's race codes are mostly the names players know, except Undead, which WoW calls "Scourge"
+  const raceName = (r) => (r === "Scourge" ? "Undead" : cap(r));
 
   // WoW class colours; darkened on the light theme so they stay readable
   const CLASS_COLORS = { WARRIOR: "#c79c6e", PALADIN: "#f58cba", HUNTER: "#abd473", ROGUE: "#fff569", PRIEST: "#ffffff", SHAMAN: "#0070de", MAGE: "#69ccf0", WARLOCK: "#9482c9", DRUID: "#ff7d0a" };
@@ -329,7 +331,7 @@ footer { margin-top: 28px; color: var(--muted); font-size: 12px; text-align: cen
     charts = [];
     document.documentElement.style.setProperty("--class-ink", classInk(c.class));
 
-    const race = cap(c.race), cls = cap(c.class);
+    const race = raceName(c.race), cls = cap(c.class);
     $("title").textContent = c.name;
     $("lvl").textContent = c.level;
     $("subtitle").textContent = `${race} ${cls} · ${c.realm}${c.zone ? " · " + c.zone : ""}`;

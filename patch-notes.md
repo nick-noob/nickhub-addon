@@ -21,6 +21,16 @@ These are open, or are limits of the WoW Forever client rather than bugs we can 
 
 ---
 
+## Site: Undead shows as Undead (Nov 29)
+
+**Issue:** Undead characters showed as "Scourge Priest" and "Scourge Warrior".
+
+**Cause:** the addon saves each race's internal code, which never changes between game languages. For Undead, WoW's code is "Scourge".
+
+**Fix:** the leaderboard and profiles turn "Scourge" into "Undead". Everyone is fixed as soon as the site deploys, with no addon update needed.
+
+---
+
 ## Site: a celebration for the first to 60 (Nov 29)
 
 **Asked for:** something fun on the site when the first racer hits 60.
