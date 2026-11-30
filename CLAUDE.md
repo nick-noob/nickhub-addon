@@ -106,6 +106,7 @@ If the addon shows as **out of date**, tick "Load out of date AddOns". **Incompa
 
 Built (2026-11-03): per-racer passwords (`scripts/racers.py`), per-character storage, `/api/summary` and `/api/char/<key>`, both read from D1 without caching.
 - **Leaderboard:** `index.html` ranks finished racers by who hit 60 first, then everyone else by level, then XP. It shows a race chart from each racer's level timeline and group records, and refreshes every 20 seconds.
+- **Champion (2026-11-29):** once anyone has `reached60`, the earliest one gets a champion card on the home page (time after launch, /played at 60 from the summary's `played60`, kills, quests). Confetti plays once per visitor (localStorage `nickhub-celebrated:<key>`) and live when the winning sync lands, and is skipped under reduced motion. The winner also gets a crown on the board, a star on the chart's finish line and a badge on their profile. `/?preview-win` previews it with the current leader.
 - **Profiles:** each racer's page is `racer.html`, served at `/<name-slug>`. The Worker sends any single path segment that isn't a file to that page.
 - **Colours:** each racer's colour comes from their key's alphabetical position (`--r1`…`--r4`, a validated palette), so it doesn't change as the standings do.
 

@@ -21,6 +21,21 @@ These are open, or are limits of the WoW Forever client rather than bugs we can 
 
 ---
 
+## Site: a celebration for the first to 60 (Nov 29)
+
+**Asked for:** something fun on the site when the first racer hits 60.
+
+**Change:** when the first level-60 sync arrives:
+- **Champion card:** a gold card with a crown replaces the winner line. It shows how long after launch they hit 60, their /played at 60, kills and quests, with a link to their profile.
+- **Confetti:** it fires once for each visitor, and live for anyone with the page open when the winning sync lands. "Celebrate again" replays it. Visitors with reduced motion turned on don't get it.
+- **Board:** the winner's row gets a crown and a gold tint. Later finishers read "Finished 2nd" and so on.
+- **Race chart:** a dashed gold finish line at 60, with a gold star where the winner crossed it.
+- **Tab title:** it reads "<name> wins the race to 60".
+- **Profile:** the winner's profile gets a champion badge.
+- **Preview:** `nickhub.com/?preview-win` shows all of it early, with the current leader standing in.
+
+---
+
 ## v3.5.0 (Nov 29): one entry per character again
 
 **Issue:** the leaderboard showed most characters twice. One copy stopped updating around Nov 20, and the other started fresh around Nov 21 with only that week's kills.

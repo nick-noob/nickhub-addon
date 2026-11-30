@@ -125,8 +125,27 @@ a { color: var(--gold); }
 .eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin: 0 0 8px; font-weight: 500; }
 h1 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(36px, 8vw, 68px); line-height: 1.02; margin: 0; }
 .sub { color: var(--text-2); margin: 10px 0 0; font-size: 16px; }
-.winner { margin-top: 18px; background: var(--gold-soft); border-radius: 12px; padding: 12px 16px; font-size: 15px; }
-.winner b { font-family: Cinzel, Georgia, serif; }
+
+/* champion: replaces the plain banner once someone hits 60 */
+.champ { position: relative; overflow: hidden; margin-top: 20px; padding: 18px 20px; border-radius: 14px; background: var(--gold-soft); border: 1px solid var(--gold); }
+.champ[hidden] { display: none; }
+.champ::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .22) 50%, transparent 65%); transform: translateX(-100%); animation: shine 5s ease-in-out 1s infinite; }
+@keyframes shine { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+.champ .head { display: flex; align-items: center; gap: 14px; }
+.champ .crown { width: 46px; height: 46px; flex: none; color: var(--gold); }
+.champ .tag { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); font-weight: 600; margin: 0; }
+.champ h2 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(26px, 6vw, 40px); line-height: 1.1; margin: 2px 0 0; overflow-wrap: anywhere; }
+.champ h2 a { color: inherit; text-decoration: none; }
+.champ h2 a:hover { text-decoration: underline; text-decoration-color: var(--gold); }
+.champ .what { color: var(--text-2); margin: 4px 0 0; font-size: 14px; }
+.champ .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px 18px; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--gold); }
+.champ .stats b { display: block; font-family: Cinzel, Georgia, serif; font-size: 22px; line-height: 1.2; font-variant-numeric: lining-nums; }
+.champ .stats small { font-size: 12px; color: var(--text-2); }
+.champ .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 14px; font-size: 13px; color: var(--text-2); }
+.champ .again { font: 500 13px "IBM Plex Sans", system-ui, sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--gold); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.champ .again:hover { background: var(--surface-2); }
+.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+@media (prefers-reduced-motion: reduce) { .champ::after { animation: none; } .champ .again { display: none; } }
 
 /* board */
 .board { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
@@ -135,6 +154,9 @@ h1 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(36p
 .racer:hover, .racer:focus-visible { background: var(--surface-2); }
 .racer .pos { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 22px; color: var(--muted); }
 .racer.lead .pos { color: var(--gold); }
+.racer.champion { background: var(--gold-soft); }
+.racer.champion:hover, .racer.champion:focus-visible { background: var(--gold-soft); box-shadow: inset 3px 0 0 var(--gold); }
+.racer .pos svg { width: 26px; height: 26px; display: block; }
 .racer .who { min-width: 0; line-height: 1.35; }
 .racer .who b { font-family: Cinzel, Georgia, serif; font-size: 19px; font-weight: 700; }
 .racer .who small { display: block; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
@@ -198,7 +220,7 @@ footer a { color: inherit; }
     <p class="eyebrow">WoW Forever · Race to 60</p>
     <h1>The race to 60</h1>
     <p class="sub" id="sub">First to level 60 wins.</p>
-    <div class="winner" id="winner" hidden></div>
+    <section class="champ" id="champ" hidden aria-live="polite"></section>
   </section>
 
   <div class="board" id="board"><p class="empty">Loading the leaderboard…</p></div>
@@ -264,7 +286,90 @@ footer a { color: inherit; }
       (a.updatedAt || 0) - (b.updatedAt || 0));
   }
 
-  let chars = [], chart;
+  let chars = [], chart, champKey = null;
+  // ?preview-win shows the celebration early, treating the current leader as the winner
+  const PREVIEW = new URLSearchParams(location.search).has("preview-win");
+  const CROWN = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3zM3 7l4.5 4L12 4l4.5 7L21 7l-1.5 9h-15z"/></svg>';
+  const span = (s) => { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
+  const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || "th");
+
+  // the first character to hit 60; in preview, the current leader stands in
+  function champion(ranked) {
+    const real = ranked.find((c) => c.reached60);
+    if (real || !PREVIEW || !ranked.length) return real;
+    const lead = ranked[0], now = Math.floor(Date.now() / 1000);
+    return Object.assign(lead, { level: 60, reached60: now, played60: lead.played, preview: true });
+  }
+
+  // a burst of confetti from both bottom corners, in gold and the racers' colours
+  function confetti() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const cv = document.createElement("canvas"), ctx = cv.getContext("2d"), dpr = window.devicePixelRatio || 1;
+    cv.className = "confetti"; cv.setAttribute("aria-hidden", "true");
+    document.body.appendChild(cv);
+    const W = innerWidth, H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+    const palette = ["--gold", ...COLORS].map(css);
+    // each corner fires up and inward, between 10 and 45 degrees off vertical
+    const bits = Array.from({ length: 220 }, (_, i) => {
+      const left = i % 2 === 0, speed = (12 + Math.random() * 10) * Math.min(1.3, H / 700), tilt = 0.18 + Math.random() * 0.6;
+      return { x: left ? -10 : W + 10, y: H + 10, vx: (left ? 1 : -1) * Math.sin(tilt) * speed, vy: -Math.cos(tilt) * speed * 1.5,
+        w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3,
+        color: palette[i % palette.length], delay: Math.random() * 25 };
+    });
+    let frame = 0;
+    (function tick() {
+      ctx.clearRect(0, 0, W, H);
+      let alive = 0;
+      for (const b of bits) {
+        if (frame < b.delay) { alive++; continue; }
+        b.vy += 0.28; b.vx *= 0.99; b.vy *= 0.99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+        if (b.y > H + 40) continue;
+        alive++;
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.fillStyle = b.color;
+        ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h * Math.abs(Math.cos(b.r * 2)));
+        ctx.restore();
+      }
+      frame++;
+      if (alive && frame < 600) requestAnimationFrame(tick); else cv.remove();
+    })();
+  }
+
+  function renderChampion(first, ranked) {
+    const box = $("champ");
+    box.hidden = !first;
+    document.title = first ? `${first.name} wins the race to 60 · NickHub` : "NickHub · Race to 60";
+    if (!first) { champKey = null; return; }
+    const finishers = ranked.filter((c) => c.reached60).length;
+    const stats = [
+      [span(first.reached60 - LAUNCH / 1000), "after launch"],
+      first.played60 ? [span(first.played60), "/played at 60"] : null,
+      [fmtInt(first.kills || 0), "kills on the way"],
+      [fmtInt(first.quests || 0), "quests turned in"],
+    ].filter(Boolean);
+    box.innerHTML = `
+      <div class="head">
+        <span class="crown">${CROWN}</span>
+        <div><p class="tag">${first.preview ? "Preview · nobody has hit 60 yet" : "Champion of the race to 60"}</p>
+          <h2><a href="/${slug(first.name)}">${esc(first.name)}</a></h2>
+          <p class="what">${esc(`${cap(first.race)} ${cap(first.class)}`.trim())} · hit level 60 on ${esc(when(first.reached60))}</p></div>
+      </div>
+      <div class="stats">${stats.map(([v, k]) => `<div><b>${esc(v)}</b><small>${esc(k)}</small></div>`).join("")}</div>
+      <div class="foot"><span>${finishers > 1 ? `${finishers} racers have finished.` : "Everyone else is still racing for the podium."}</span>
+        <button class="again" type="button">Celebrate again</button></div>`;
+    box.querySelector(".again").addEventListener("click", confetti);
+    // confetti once per visitor for each winner, and live for anyone watching when the winning sync lands
+    if (first.key !== champKey) {
+      const seenKey = "nickhub-celebrated:" + first.key;
+      let seen = false;
+      try { seen = !first.preview && localStorage.getItem(seenKey) === "1"; } catch (e) {}
+      if (!seen) {
+        confetti();
+        try { if (!first.preview) localStorage.setItem(seenKey, "1"); } catch (e) {}
+      }
+      champKey = first.key;
+    }
+  }
 
   function colorOf(c) {
     const i = chars.slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0) || (a.key < b.key ? -1 : 1)).indexOf(c);
@@ -278,25 +383,26 @@ footer a { color: inherit; }
       $("sub").textContent = "First to level 60 wins.";
       return;
     }
-    $("sub").textContent = `First to level 60 wins. ${ranked.length} racer${ranked.length === 1 ? "" : "s"} on the board.`;
+    const first = champion(ranked);
+    $("sub").textContent = first ? `${first.name} hit 60 first. ${ranked.length} racer${ranked.length === 1 ? "" : "s"} on the board.`
+      : `First to level 60 wins. ${ranked.length} racer${ranked.length === 1 ? "" : "s"} on the board.`;
     $("board").innerHTML = ranked.map((c, i) => {
       const lv = c.level || 0, done = lv >= 60;
       const pct = !done && c.xpMax ? Math.min(100, ((c.xp || 0) / c.xpMax) * 100) : 0;
       const cells = Array.from({ length: 60 }, (_, n) =>
         n + 1 < lv || done ? '<i class="on"></i>' : n + 1 === lv ? `<i><u style="width:${pct.toFixed(0)}%"></u></i>` : "<i></i>").join("");
       const bits = [`${cap(c.race)} ${cap(c.class)}`.trim(), c.zone, c.updatedAt ? `synced ${ago(c.updatedAt)}` : ""].filter(Boolean);
-      const note = done ? `hit 60 ${new Date(c.reached60 * 1000).toLocaleDateString()}` : `${pct.toFixed(0)}% to ${lv + 1}`;
-      return `<a class="racer${i === 0 ? " lead" : ""}" href="/${slug(c.name)}" style="--c:${colorOf(c)}" aria-label="${esc(`${c.name}, rank ${i + 1}, level ${lv}`)}">
-        <div class="pos">${i + 1}</div>
+      const won = c === first;
+      const note = won ? "Champion" : done ? `Finished ${ordinal(i + 1)} · ${new Date(c.reached60 * 1000).toLocaleDateString()}` : `${pct.toFixed(0)}% to ${lv + 1}`;
+      return `<a class="racer${i === 0 ? " lead" : ""}${won ? " champion" : ""}" href="/${slug(c.name)}" style="--c:${colorOf(c)}" aria-label="${esc(`${c.name}, ${won ? "champion" : `rank ${i + 1}`}, level ${lv}`)}">
+        <div class="pos">${won ? CROWN : i + 1}</div>
         <div class="who"><b>${esc(c.name)}</b><small>${esc(bits.join(" · "))}</small></div>
         <div class="lv">${lv}<small>${esc(note)}</small></div>
         <div class="mini" aria-hidden="true">${cells}</div>
       </a>`;
     }).join("");
 
-    const first = ranked.find((c) => c.reached60);
-    $("winner").hidden = !first;
-    if (first) $("winner").innerHTML = `<b>${esc(first.name)}</b> won the race, hitting level 60 on ${esc(when(first.reached60))}.`;
+    renderChampion(first, ranked);
 
     const newest = Math.max(...chars.map((c) => c.updatedAt || 0));
     $("updated").textContent = newest ? `Last sync ${ago(newest)}` : "";
@@ -347,6 +453,29 @@ footer a { color: inherit; }
         ctx.restore();
       },
     };
+    const gold = css("--gold"), winner = champion(standings(chars));
+    const finish = {
+      id: "finish",
+      beforeDatasetsDraw(ch) {
+        const { ctx, chartArea: a, scales: { x, y } } = ch, y60 = y.getPixelForValue(60);
+        ctx.save();
+        ctx.strokeStyle = gold; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+        ctx.beginPath(); ctx.moveTo(a.left, y60); ctx.lineTo(a.right, y60); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle = gold; ctx.font = '600 12px "IBM Plex Sans", system-ui, sans-serif'; ctx.textBaseline = "bottom";
+        ctx.fillText("Finish", a.left + 6, y60 - 3);
+        ctx.restore();
+      },
+      afterDatasetsDraw(ch) {
+        if (!winner) return;
+        const { ctx, scales: { x, y } } = ch, px = x.getPixelForValue((winner.reached60 * 1000 - LAUNCH) / 86400000), py = y.getPixelForValue(60);
+        ctx.save();
+        ctx.fillStyle = gold; ctx.strokeStyle = surf; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) { const r = k % 2 ? 4 : 10, t = -Math.PI / 2 + (k * Math.PI) / 5; ctx.lineTo(px + r * Math.cos(t), py + r * Math.sin(t)); }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      },
+    };
     chart = new Chart($("race"), {
       type: "line",
       data: {
@@ -357,7 +486,7 @@ footer a { color: inherit; }
         layout: { padding: { right: 96 } },
         scales: {
           x: { type: "linear", min: Math.min(0, ...series.flatMap((s) => s.pts.map((p) => p.x))), grid: { display: false }, border: { color: grid }, title: { display: true, text: "Days since launch" }, ticks: { maxRotation: 0, precision: 0 } },
-          y: { min: 1, max: 60, grid: { color: grid }, border: { display: false }, title: { display: true, text: "Level" }, ticks: { stepSize: 10, callback: (v) => (v === 1 ? "" : v) } },
+          y: { min: 1, max: 62, grid: { color: grid }, border: { display: false }, title: { display: true, text: "Level" }, ticks: { stepSize: 10, callback: (v) => (v === 1 || v > 60 ? "" : v) } },
         },
         plugins: {
           legend: { display: false },
@@ -365,7 +494,7 @@ footer a { color: inherit; }
             callbacks: { title: (i) => i[0].dataset.label, label: (i) => `Level ${i.parsed.y} · ${new Date(LAUNCH + i.parsed.x * 86400000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` } },
         },
       },
-      plugins: [endLabels],
+      plugins: [finish, endLabels],
     });
   }
 

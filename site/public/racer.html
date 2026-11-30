@@ -91,6 +91,8 @@ body {
 /* hero */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 24px; padding: 36px 0 22px; }
 .eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin: 0 0 8px; font-weight: 500; }
+.eyebrow.champ { display: inline-flex; align-items: center; gap: 6px; background: var(--gold-soft); border: 1px solid var(--gold); border-radius: 999px; padding: 4px 12px; font-weight: 600; }
+.eyebrow.champ svg { width: 16px; height: 16px; }
 h1 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(38px, 9vw, 76px); line-height: 1; margin: 0; letter-spacing: .005em; overflow-wrap: anywhere; }
 .sub { color: var(--text-2); margin: 10px 0 0; font-size: 16px; }
 .sub a { color: var(--gold); }
@@ -180,7 +182,7 @@ footer { margin-top: 28px; color: var(--muted); font-size: 12px; text-align: cen
 
   <section class="hero">
     <div>
-      <p class="eyebrow">WoW Forever · Race to 60</p>
+      <p class="eyebrow" id="eyebrow">WoW Forever · Race to 60</p>
       <h1 id="title">Loading…</h1>
       <p class="sub" id="subtitle"></p>
     </div>
@@ -294,11 +296,14 @@ footer { margin-top: 28px; color: var(--muted); font-size: 12px; text-align: cen
     const want = slug(location.pathname);
     if (!want || want === "racer") return { missing: "" };
     const r = await fetch("/api/summary", { cache: "no-store" });
-    const hit = r.ok ? (await r.json()).chars.find((c) => slug(c.name) === want) : null;
+    const all = r.ok ? (await r.json()).chars : [];
+    const hit = all.find((c) => slug(c.name) === want);
     if (!hit) return { missing: want };
     const cr = await fetch("/api/char/" + encodeURIComponent(hit.key), { cache: "no-store" });
     if (!cr.ok) throw new Error(`couldn't load ${hit.key}`);
-    return { char: await cr.json(), demo: false };
+    // the first character to 60 wears the crown here too
+    const first = all.filter((c) => c.reached60).sort((a, b) => a.reached60 - b.reached60)[0];
+    return { char: await cr.json(), demo: false, champion: !!first && first.key === hit.key };
   }
 
   function pickDefault(chars) {
@@ -494,7 +499,7 @@ footer { margin-top: 28px; color: var(--muted); font-size: 12px; text-align: cen
     $("records").innerHTML = records.map(([k, v, s]) => `<div class="rec"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
   }
 
-  load().then(({ char, demo, missing }) => {
+  load().then(({ char, demo, missing, champion }) => {
     if (missing !== undefined) {
       document.title = "Racer not found · NickHub";
       $("title").textContent = missing ? "Racer not found" : "Pick a racer";
@@ -505,6 +510,10 @@ footer { margin-top: 28px; color: var(--muted); font-size: 12px; text-align: cen
     if (demo) {
       $("banner").style.display = "block";
       $("banner").textContent = "Sample profile with simulated data. Real racers are on the leaderboard.";
+    }
+    if (champion) {
+      $("eyebrow").classList.add("champ");
+      $("eyebrow").innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3zM3 7l4.5 4L12 4l4.5 7L21 7l-1.5 9h-15z"/></svg>Champion of the race to 60';
     }
     render(char);
     const mq = matchMedia("(prefers-color-scheme: dark)");

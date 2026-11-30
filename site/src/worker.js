@@ -61,6 +61,7 @@ function summarize(c) {
     deaths: (c.deaths || []).length,
     zonesSeen: new Set([...(c.zones || []).map((z) => z && z.z), c.zone].filter(Boolean)).size,
     reached60: c.levels?.["60"]?.t ?? null,
+    played60: c.levels?.["60"]?.p ?? null,  // /played when they hit 60, for the champion card
     addon: c.addonVersion ?? null,  // which release this racer runs, for troubleshooting
   };
 }
