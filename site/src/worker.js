@@ -79,6 +79,13 @@ async function gunzip(bytes) {
   return new Response(new Blob([new Uint8Array(bytes)]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
 }
 
+// "3.5.0" -> true for 3.5.0 and later
+function atLeast(version, want) {
+  const a = String(version || "").split(".").map(Number), b = want.split(".").map(Number);
+  for (let i = 0; i < b.length; i++) if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i];
+  return true;
+}
+
 function timeline(c) {
   return Object.entries(c.levels || {})
     .filter(([, v]) => v && v.t)
@@ -124,6 +131,12 @@ async function ingest(request, env) {
       await gzip(JSON.stringify(c)), c.updatedAt || 0, owner, who.admin ? 1 : 0, primary ? 1 : 0).run();
     if (!res.meta.changes) { skipped.push(key); continue; }
     saved[key] = { level: c.level, kills: (c.kills || []).length, quests: (c.quests || []).length };
+    // v3.5.0 merged this character's realm-less "-<name>" copy back in, so the copy can go.
+    // Only the same racer's copy, and only once the merged entry has actually saved
+    const blank = key.slice(key.indexOf("-"));
+    if (key !== blank && !key.startsWith("-") && atLeast(c.addonVersion, "3.5.0")) {
+      await env.DB.prepare("DELETE FROM chars WHERE key = ?1 AND (?2 OR owner = ?3)").bind(blank, who.admin ? 1 : 0, owner).run();
+    }
   }
   return json({ ok: true, chars: saved, skipped });
 }
