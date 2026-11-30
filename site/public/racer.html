@@ -480,13 +480,15 @@ footer { margin-top: 28px; color: var(--muted); font-size: 12px; text-align: cen
         quests.slice(-30).reverse().map((q) => `<tr><td>${esc(q.title || `Quest #${q.id}`)}<div class="note">${esc(q.z || "")}${q.a && q.t ? ` · took ${dur(q.t - q.a)}` : ""}</div></td><td class="n">${q.lv}</td><td class="n">${fmtInt(q.x)}</td></tr>`).join("")
       : `<tr><td class="empty">No quests turned in yet.</td></tr>`;
 
+    // Forever doesn't say who killed you; Snort Wasabi's family has a theory
+    const unknownKiller = c.name === "Snort Wasabi" ? "Your Mom" : "Unknown";
     const killers = {};
-    deaths.forEach((d) => { const b = d.by || "Unknown"; killers[b] = (killers[b] || 0) + 1; });
+    deaths.forEach((d) => { const b = d.by || unknownKiller; killers[b] = (killers[b] || 0) + 1; });
     const nemesis = Object.entries(killers).sort((a, b) => b[1] - a[1])[0];
     $("deathHint").textContent = deaths.length ? `${deaths.length} death${deaths.length === 1 ? "" : "s"} so far` : "Deathless so far";
     $("tDeaths").innerHTML = deaths.length
       ? `<tr><th>Killed by</th><th>Zone</th><th class="n">Lvl</th><th class="n">At played</th></tr>` +
-        deaths.slice().reverse().map((d) => `<tr><td class="dead">${esc(d.by || "Unknown")}</td><td>${esc(d.z || "—")}</td><td class="n">${d.lv}</td><td class="n">${dur(d.p)}</td></tr>`).join("")
+        deaths.slice().reverse().map((d) => `<tr><td class="dead">${esc(d.by || unknownKiller)}</td><td>${esc(d.z || "—")}</td><td class="n">${d.lv}</td><td class="n">${dur(d.p)}</td></tr>`).join("")
       : `<tr><td class="empty">No deaths. Keep it that way.</td></tr>`;
 
     // records only appear once there's something worth claiming
