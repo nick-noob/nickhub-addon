@@ -27,6 +27,8 @@
   --muted: #736f62;
   --gold: #8a5f0e;
   --gold-soft: #f0e0b8;
+  --silver: #686c72;
+  --bronze: #8f5325;
   --r1: #2a78d6;
   --r2: #d4571f;
   --r3: #1baf7a;
@@ -52,6 +54,8 @@
     --muted: #8e8c80;
     --gold: #e3b85c;
     --gold-soft: #3a2f18;
+    --silver: #c3c7cc;
+    --bronze: #d6935f;
     --r1: #3987e5;
     --r2: #e0692f;
     --r3: #199e70;
@@ -77,6 +81,8 @@
   --muted: #8e8c80;
   --gold: #e3b85c;
   --gold-soft: #3a2f18;
+  --silver: #c3c7cc;
+  --bronze: #d6935f;
   --r1: #3987e5;
   --r2: #e0692f;
   --r3: #199e70;
@@ -125,6 +131,22 @@ a { color: var(--gold); }
 .eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin: 0 0 8px; font-weight: 500; }
 h1 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(36px, 8vw, 68px); line-height: 1.02; margin: 0; }
 .sub { color: var(--text-2); margin: 10px 0 0; font-size: 16px; }
+
+/* podium: 2nd, 1st, 3rd left to right; the list itself stays in place order for screen readers */
+.podium { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; margin: 22px 0 0; padding: 0; max-width: 720px; }
+.podium li { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.podium .p1 { order: 2; } .podium .p2 { order: 1; } .podium .p3 { order: 3; }
+.podium .medal { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--m); color: var(--m); font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 18px; background: var(--surface); }
+.podium .p1 .medal { width: 48px; height: 48px; font-size: 22px; }
+.podium .name { margin-top: 8px; font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(14px, 3.4vw, 19px); line-height: 1.2; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.podium .name:hover { text-decoration: underline; text-decoration-color: var(--m); }
+.podium .what { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.podium .step { width: 100%; margin-top: 10px; border-radius: 10px 10px 0 0; border-top: 4px solid var(--m); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); display: flex; flex-direction: column; justify-content: center; padding: 10px 6px; }
+.podium .p1 .step { min-height: 112px; } .podium .p2 .step { min-height: 86px; } .podium .p3 .step { min-height: 66px; }
+.podium .step b { font-family: Cinzel, Georgia, serif; font-size: clamp(26px, 6vw, 36px); line-height: 1; font-variant-numeric: lining-nums; }
+.podium .step small { font-size: 12px; color: var(--text-2); margin-top: 4px; }
+.podium .p1 { --m: var(--gold); } .podium .p2 { --m: var(--silver); } .podium .p3 { --m: var(--bronze); }
+.podium[hidden] { display: none; }
 
 /* champion: replaces the plain banner once someone hits 60 */
 .champ { position: relative; overflow: hidden; margin-top: 20px; padding: 18px 20px; border-radius: 14px; background: var(--gold-soft); border: 1px solid var(--gold); }
@@ -220,6 +242,7 @@ footer a { color: inherit; }
     <p class="eyebrow">WoW Forever · Race to 60</p>
     <h1>The race to 60</h1>
     <p class="sub" id="sub">First to level 60 wins.</p>
+    <ol class="podium" id="podium" aria-label="Podium" hidden></ol>
     <section class="champ" id="champ" hidden aria-live="polite"></section>
   </section>
 
@@ -335,6 +358,24 @@ footer a { color: inherit; }
     })();
   }
 
+  // the top three, each name once (a character split by the blank realm can appear twice on the board)
+  function renderPodium(ranked) {
+    const seen = new Set(), top = ranked.filter((c) => !seen.has(slug(c.name)) && seen.add(slug(c.name))).slice(0, 3);
+    const box = $("podium");
+    box.hidden = !top.length;
+    box.innerHTML = top.map((c, i) => {
+      const done = (c.level || 0) >= 60 && c.reached60;
+      const status = done ? `hit 60 ${new Date(c.reached60 * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+        : c.xpMax ? `${Math.min(99, Math.floor(((c.xp || 0) / c.xpMax) * 100))}% to ${(c.level || 0) + 1}` : "level";
+      return `<li class="p${i + 1}" aria-label="${esc(`${ordinal(i + 1)} place: ${c.name}, level ${c.level || 0}`)}">
+        <span class="medal" aria-hidden="true">${i + 1}</span>
+        <a class="name" href="/${slug(c.name)}">${esc(c.name)}</a>
+        <span class="what">${esc(`${cap(c.race)} ${cap(c.class)}`.trim())}</span>
+        <div class="step"><b>${c.level || 0}</b><small>${esc(status)}</small></div>
+      </li>`;
+    }).join("");
+  }
+
   function renderChampion(first, ranked) {
     const box = $("champ");
     box.hidden = !first;
@@ -382,6 +423,7 @@ footer a { color: inherit; }
     if (!ranked.length) {
       $("board").innerHTML = `<div class="empty"><b>No racers on the board yet</b>Everyone appears here after their first /nh sync. Want a peek? Here's a <a href="/racer?demo">sample racer profile</a>.</div>`;
       $("sub").textContent = "First to level 60 wins.";
+      $("podium").hidden = true;
       return;
     }
     const first = champion(ranked);
@@ -403,6 +445,7 @@ footer a { color: inherit; }
       </a>`;
     }).join("");
 
+    renderPodium(ranked);
     renderChampion(first, ranked);
 
     const newest = Math.max(...chars.map((c) => c.updatedAt || 0));
