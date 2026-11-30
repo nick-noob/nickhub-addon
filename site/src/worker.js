@@ -107,7 +107,9 @@ async function ingest(request, env) {
        AND (?7 OR chars.owner = excluded.owner OR (chars.owner IS NULL AND ?8))`);
   const saved = {}, skipped = [];
   for (const [key, c] of Object.entries(body.chars)) {
-    if (!c || typeof c !== "object") { skipped.push(key); continue; }
+    // a key with no realm ("-Shrim Pina") came from an addon before v3.5.0 after Forever's Nov 20
+    // patch blanked realm names; v3.5.0 folds it back into the character's own key
+    if (!c || typeof c !== "object" || key.startsWith("-")) { skipped.push(key); continue; }
     const primary = isMain(key, main);
     if (primary && !who.admin) c.name = who.character;
     // WoW Forever reports a wrong level (5 too low) at logout, and older addons saved it, so a

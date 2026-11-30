@@ -72,6 +72,65 @@ local function highestLevel(c)
   return top
 end
 
+-- "Player-6921-00138334" -> "6921", the server part of a character's GUID
+local function serverOf(guid)
+  return guid and select(2, strsplit("-", guid))
+end
+
+-- since a WoW Forever patch around Nov 20, GetRealmName() can come back empty. A character keeps the
+-- realm it was first seen on, and a new one takes the realm of another character on its server
+local function realmFor(guid)
+  local r = GetRealmName()
+  if r and r ~= "" then return r end
+  r = GetNormalizedRealmName and GetNormalizedRealmName()
+  if r and r ~= "" then return r end
+  local server, sameServer = serverOf(guid), nil
+  for _, c in pairs(db.chars) do
+    if c.realm and c.realm ~= "" then
+      if c.guid == guid then return c.realm end
+      if server and serverOf(c.guid) == server then sameServer = c.realm end
+    end
+  end
+  return sameServer or "Forever"
+end
+
+-- fold a record that an empty realm name split off back into the character's own record.
+-- The two cover different days, so their logs simply join
+local function mergeInto(dst, src)
+  for _, list in ipairs({ "kills", "quests", "deaths", "zones", "sessions" }) do
+    dst[list] = dst[list] or {}
+    for _, v in ipairs(src[list] or {}) do table.insert(dst[list], v) end
+    table.sort(dst[list], function(a, b) return (a.t or a.s or 0) < (b.t or b.s or 0) end)
+  end
+  dst.levels = dst.levels or {}
+  for l, v in pairs(src.levels or {}) do dst.levels[l] = dst.levels[l] or v end
+  dst.npcs = dst.npcs or {}
+  for k, n in pairs(src.npcs or {}) do
+    local d = dst.npcs[k]
+    if not d then
+      dst.npcs[k] = n
+    else
+      d.c = (d.c or 0) + (n.c or 0)
+      d.n, d.type, d.cl = d.n or n.n, d.type or n.type, d.cl or n.cl
+      if n.minL then d.minL = math.min(d.minL or n.minL, n.minL) end
+      if n.maxL then d.maxL = math.max(d.maxL or n.maxL, n.maxL) end
+    end
+  end
+  dst.accepted = dst.accepted or {}
+  for k, v in pairs(src.accepted or {}) do dst.accepted[k] = dst.accepted[k] or v end
+  dst.xpGained = dst.xpGained or { total = 0, mob = 0, quest = 0 }
+  for k, v in pairs(src.xpGained or {}) do dst.xpGained[k] = (dst.xpGained[k] or 0) + v end
+  dst.petDeaths = (dst.petDeaths or 0) + (src.petDeaths or 0)
+  dst.startedAt = math.min(dst.startedAt or src.startedAt or 0, src.startedAt or dst.startedAt or 0)
+  dst.firstLevel = math.min(dst.firstLevel or src.firstLevel or 1, src.firstLevel or dst.firstLevel or 1)
+  if (src.updatedAt or 0) > (dst.updatedAt or 0) then -- the newer record has the current state
+    for _, k in ipairs({ "level", "xp", "xpMax", "rested", "money", "zone", "played", "playedAt", "updatedAt", "lastError" }) do
+      dst[k] = src[k]
+    end
+  end
+  dst.level = math.max(dst.level or 0, highestLevel(dst))
+end
+
 local function initChar()
   NickHubTrackerDB = NickHubTrackerDB or {}
   db = NickHubTrackerDB
@@ -80,13 +139,22 @@ local function initChar()
   db.settings = db.settings or { autoSync = false }
 
   playerName = fullName()
-  local realm = GetRealmName()
+  local realm = realmFor(playerGUID)
   local key = realm .. "-" .. playerName
   -- older versions keyed Forever characters by first name, which mixed an account's characters.
   -- That entry belongs to whoever reached its highest level, not to a newer alt
   local old = realm .. "-" .. UnitName("player")
   if old ~= key and db.chars[old] and not db.chars[key] and highestLevel(db.chars[old]) <= UnitLevel("player") then
     db.chars[key], db.chars[old] = db.chars[old], nil
+  end
+  -- the same character under another key (an empty realm name split it off) joins back up
+  local split = {}
+  for k, c in pairs(db.chars) do
+    if k ~= key and playerGUID and c.guid == playerGUID then table.insert(split, k) end
+  end
+  for _, k in ipairs(split) do
+    if db.chars[key] then mergeInto(db.chars[key], db.chars[k]) else db.chars[key] = db.chars[k] end
+    db.chars[k] = nil
   end
   db.chars[key] = db.chars[key] or {}
   char = db.chars[key]

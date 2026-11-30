@@ -46,7 +46,7 @@ local PET_GUID = "Pet-0-4395-0-1-1234-0100ABCD"
 local FULL = FULL_NAME or "Shrim Pina"
 function UnitName(u) if u == "player" then return NO_CLEU and FULL:match("^%S+") or FULL end return units[u] and units[u].name end
 function GetUnitName(u, showServer) if u == "player" and showServer then return FULL end return UnitName(u) end
-function GetRealmName() return "Forever" end
+function GetRealmName() return EMPTY_REALM and "" or "Forever" end -- EMPTY_REALM: like Forever since its Nov 20 patch
 function UnitClass() return "Hunter", "HUNTER" end
 function UnitRace() return "Orc", "Orc" end
 function UnitFactionGroup() return "Horde" end

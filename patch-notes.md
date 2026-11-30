@@ -21,6 +21,20 @@ These are open, or are limits of the WoW Forever client rather than bugs we can 
 
 ---
 
+## v3.5.0 (Nov 29): one entry per character again
+
+**Issue:** the leaderboard showed most characters twice. One copy stopped updating around Nov 20, and the other started fresh around Nov 21 with only that week's kills.
+
+**Cause:** since a Forever patch around Nov 20, the game sometimes reports an empty realm name. The addon stored characters under realm plus name, so each character got a second entry with a blank realm (`-Shrim Pina`), and everything after the patch went there.
+
+**Fix:**
+- **Empty realm:** if the realm comes back empty, the addon uses the realm already on file for that character, matched by its permanent ID. A new character takes the realm of another character on the same server.
+- **Merge:** the addon joins each split entry back into the original by that ID, so one entry has the full history again.
+- **Worker:** it no longer accepts entries with a blank realm, so older versions can't bring the duplicates back.
+- **Update needed:** racers need v3.5.0. The blank-realm entries are deleted from the site once everyone has updated and synced.
+
+---
+
 ## v3.4.0 (Nov 6): levels no longer drop at logout, and every release shows its version
 
 **Issue:** after logging off for the night, everyone dropped exactly 5 levels on the leaderboard (22 to 17, 21 to 16, 20 to 15), and the race chart lines fell at their last point.
