@@ -135,8 +135,8 @@ h1 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(36p
 /* podium: 2nd, 1st, 3rd left to right; the list itself stays in place order for screen readers */
 .podium-wrap { max-width: 720px; margin: 28px auto 0; }
 .podium-wrap[hidden] { display: none; }
-.podium-label { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; font: 600 12px/1.4 "IBM Plex Sans", system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
-.podium-label::before, .podium-label::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.rule-label { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; font: 600 12px/1.4 "IBM Plex Sans", system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.rule-label::before, .rule-label::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .podium { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; margin: 0; padding: 0; }
 .podium li { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
 .podium .p1 { order: 2; } .podium .p2 { order: 1; } .podium .p3 { order: 3; }
@@ -195,8 +195,11 @@ h1 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(36p
 .empty b { display: block; font-family: Cinzel, Georgia, serif; font-size: 19px; color: var(--text); margin-bottom: 4px; }
 
 /* records */
-.records { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0 12px; }
-.rec { padding: 12px 16px; border-left: 2px solid var(--gold); min-width: 0; }
+.awards { margin: 30px 0 26px; }
+.awards[hidden] { display: none; }
+.records { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.rec { display: block; padding: 12px 16px; border-left: 2px solid var(--gold); min-width: 0; color: inherit; text-decoration: none; border-radius: 0 8px 8px 0; }
+.rec:hover, .rec:focus-visible { background: var(--surface); }
 .rec .k { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .rec .v { font-family: Cinzel, Georgia, serif; font-weight: 600; font-size: 19px; line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; }
 .rec .s { font-size: 13px; color: var(--text-2); }
@@ -246,14 +249,18 @@ footer a { color: inherit; }
     <h1>The race to 60</h1>
     <p class="sub" id="sub">First to level 60 wins.</p>
     <section class="podium-wrap" id="podiumWrap" hidden>
-      <h2 class="podium-label" id="podiumLabel">Current standings</h2>
+      <h2 class="rule-label" id="podiumLabel">Current standings</h2>
       <ol class="podium" id="podium" aria-labelledby="podiumLabel"></ol>
     </section>
     <section class="champ" id="champ" hidden aria-live="polite"></section>
   </section>
 
+  <section class="awards" id="awards" hidden aria-labelledby="awardsLabel">
+    <h2 class="rule-label" id="awardsLabel">Awards</h2>
+    <div class="records" id="records"></div>
+  </section>
+
   <div class="board" id="board"><p class="empty">Loading the leaderboard…</p></div>
-  <div class="records" id="records"></div>
 
   <section class="card" id="raceCard" hidden>
     <h2>The race so far</h2>
@@ -463,14 +470,27 @@ footer a { color: inherit; }
   }
 
   function renderRecords() {
-    const top = (field) => chars.filter((c) => c[field]).sort((a, b) => b[field] - a[field])[0];
-    const kills = top("kills"), quests = top("quests"), explorer = top("zonesSeen");
-    const records = chars.length > 1 ? [
-      kills && ["Most kills", kills.name, `${fmtInt(kills.kills)} slain`],
-      quests && ["Most quests", quests.name, `${fmtInt(quests.quests)} turned in`],
-      explorer && ["Globetrotter", explorer.name, `${fmtInt(explorer.zonesSeen)} zones explored`],
-    ].filter(Boolean) : [];
-    $("records").innerHTML = records.map(([k, v, s]) => `<div class="rec"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join("");
+    // one entry per name: while a character has a blank-realm duplicate, its latest sync speaks for it
+    const latest = new Map();
+    for (const c of chars) {
+      const k = slug(c.name), had = latest.get(k);
+      if (!had || (c.updatedAt || 0) > (had.updatedAt || 0)) latest.set(k, c);
+    }
+    const pool = [...latest.values()];
+    const top = (get) => pool.filter((c) => get(c) > 0).sort((a, b) => get(b) - get(a))[0];
+    const gold = (cu) => { const g = Math.floor(cu / 10000), sv = Math.floor((cu % 10000) / 100); return g ? `${fmtInt(g)}g ${sv}s` : `${sv}s`; };
+    const awards = pool.length > 1 ? [
+      ["Most kills", top((c) => c.kills), (c) => `${fmtInt(c.kills)} slain`],
+      ["Most quests", top((c) => c.quests), (c) => `${fmtInt(c.quests)} turned in`],
+      ["Globetrotter", top((c) => c.zonesSeen), (c) => `${fmtInt(c.zonesSeen)} zones explored`],
+      ["Top predator", top((c) => c.topMob?.count), (c) => `${fmtInt(c.topMob.count)} × ${c.topMob.name}`],
+      ["Moneybags", top((c) => c.money), (c) => `${gold(c.money)} on hand`],
+      ["Marathon", top((c) => c.longestSession), (c) => `${span(c.longestSession)} in one sitting`],
+      ["Grinder", top((c) => c.mobXpShare), (c) => `${c.mobXpShare}% of XP from kills`],
+      ["Most /played", top((c) => c.played), (c) => `${span(c.played)} in game`],
+    ].filter(([, c]) => c) : [];
+    $("awards").hidden = !awards.length;
+    $("records").innerHTML = awards.map(([k, c, say]) => `<a class="rec" href="/${slug(c.name)}"><div class="k">${k}</div><div class="v">${esc(c.name)}</div><div class="s">${esc(say(c))}</div></a>`).join("");
   }
 
   function renderChart() {

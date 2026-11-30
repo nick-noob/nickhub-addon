@@ -197,7 +197,9 @@ local function snapshot()
     char.xp, char.xpMax = UnitXP("player"), xpMax
   end
   char.rested = GetXPExhaustion() or 0
-  char.money = GetMoney()
+  -- Forever also reports 0 gold while logging out; real spending is caught by PLAYER_MONEY as it happens
+  local money = GetMoney()
+  if money > 0 then char.money = money end
   char.zone = zone()
   char.updatedAt = now()
   if playedBase then char.played, char.playedAt = played(), now() end

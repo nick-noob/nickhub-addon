@@ -67,6 +67,26 @@ function summarize(c) {
     reached60: c.levels?.["60"]?.t ?? null,
     played60: c.levels?.["60"]?.p ?? null,  // /played when they hit 60, for the champion card
     addon: c.addonVersion ?? null,  // which release this racer runs, for troubleshooting
+    ...awards(c),
+  };
+}
+
+// the front page's fun awards, worked out here so the leaderboard never loads full logs
+function awards(c) {
+  let topMob = null;
+  for (const n of Object.values(c.npcs || {})) {
+    if (n && n.n && (n.c || 0) > (topMob?.count || 0)) topMob = { name: n.n, count: n.c };
+  }
+  const longestSession = Math.max(0, ...(c.sessions || []).map((s) => (s && s.e && s.s ? s.e - s.s : 0)));
+  const xp = c.xpGained || {};
+  // Forever reports 0 gold while logging out, and addons before v3.6.0 saved it; the gold at the
+  // latest level-up is the next best figure
+  const lastDing = Object.entries(c.levels || {}).sort((a, b) => Number(b[0]) - Number(a[0]))[0];
+  return {
+    money: c.money || lastDing?.[1]?.m || null,  // copper on hand
+    topMob,                                      // their most-killed kind of mob
+    longestSession: longestSession || null,      // seconds in one sitting
+    mobXpShare: xp.total > 0 ? Math.round(((xp.mob || 0) / xp.total) * 100) : null,
   };
 }
 

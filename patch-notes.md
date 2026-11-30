@@ -21,6 +21,27 @@ These are open, or are limits of the WoW Forever client rather than bugs we can 
 
 ---
 
+## v3.6.0 (Nov 29): awards at the top of the page
+
+**Asked for:** the Most kills, Most quests and Globetrotter callouts at the top of the page, plus more fun stats.
+
+**Change:** an "Awards" block sits under the podium, and each award links to the winner's profile:
+- **Kept:** Most kills, Most quests and Globetrotter.
+- **New:**
+  - **Top predator:** the biggest pile of one kind of mob, such as "81 × Sunscale Scytheclaw".
+  - **Moneybags:** the most gold on hand.
+  - **Marathon:** the longest single play session.
+  - **Grinder:** the biggest share of XP from kills rather than quests.
+  - **Most /played:** the most time in game.
+
+The new awards are worked out on each sync, so a card appears once someone has synced after the deploy. While duplicates remain, each name is counted once, using its most recent sync.
+
+**Issue found along the way:** gold read 0 for some characters. Like the level, the Forever client reports 0 gold while logging out, and the addon saved it.
+
+**Fix:** the addon (v3.6.0) ignores that reading, because real spending is tracked as it happens. Until then, the site falls back to the gold recorded at the latest level-up.
+
+---
+
 ## Site: Undead shows as Undead (Nov 29)
 
 **Issue:** Undead characters showed as "Scourge Priest" and "Scourge Warrior".
