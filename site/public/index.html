@@ -132,6 +132,13 @@ a { color: var(--gold); }
 h1 { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: clamp(36px, 8vw, 68px); line-height: 1.02; margin: 0; }
 .sub { color: var(--text-2); margin: 10px 0 0; font-size: 16px; }
 
+/* duplicates notice: shows only while blank-realm copies remain */
+.dupes { margin-top: 18px; padding: 12px 16px; border: 1px solid var(--border); border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0; background: var(--surface); font-size: 14px; color: var(--text-2); max-width: 760px; }
+.dupes[hidden] { display: none; }
+.dupes b { color: var(--text); }
+.dupes p { margin: 0; }
+.dupes p + p { margin-top: 6px; }
+
 /* podium: 2nd, 1st, 3rd left to right; the list itself stays in place order for screen readers */
 .podium-wrap { max-width: 720px; margin: 28px auto 0; }
 .podium-wrap[hidden] { display: none; }
@@ -248,6 +255,7 @@ footer a { color: inherit; }
     <p class="eyebrow">WoW Forever · Race to 60</p>
     <h1>The race to 60</h1>
     <p class="sub" id="sub">First to level 60 wins.</p>
+    <aside class="dupes" id="dupes" hidden></aside>
     <section class="podium-wrap" id="podiumWrap" hidden>
       <h2 class="rule-label" id="podiumLabel">Current standings</h2>
       <ol class="podium" id="podium" aria-labelledby="podiumLabel"></ol>
@@ -393,6 +401,17 @@ footer a { color: inherit; }
     }).join("");
   }
 
+  // a character with a "-<name>" entry hasn't synced on v3.5.0+ yet, so it shows up twice
+  function renderDupes() {
+    const names = [...new Set(chars.filter((c) => c.key.startsWith("-")).map((c) => c.name))].sort();
+    $("dupes").hidden = !names.length;
+    if (!names.length) return;
+    $("dupes").innerHTML = `
+      <p><b>Seeing some racers twice?</b> A WoW Forever patch around November 20 split each character into two entries, and the older copy stopped updating. Nothing is lost.</p>
+      <p>To fix it, update to the latest NickHub app (v3.5.0 or newer, from the zip Nick sent), start it, then log into each character and type <b>/nh sync</b>. The two entries merge, and the extra one disappears from this page on its own.</p>
+      <p>Still to update: <b>${names.map(esc).join(", ")}</b></p>`;
+  }
+
   function renderChampion(first, ranked) {
     const box = $("champ");
     box.hidden = !first;
@@ -441,6 +460,7 @@ footer a { color: inherit; }
       $("board").innerHTML = `<div class="empty"><b>No racers on the board yet</b>Everyone appears here after their first /nh sync. Want a peek? Here's a <a href="/racer?demo">sample racer profile</a>.</div>`;
       $("sub").textContent = "First to level 60 wins.";
       $("podiumWrap").hidden = true;
+      $("dupes").hidden = true;
       return;
     }
     const first = champion(ranked);
@@ -463,6 +483,7 @@ footer a { color: inherit; }
     }).join("");
 
     renderPodium(ranked);
+    renderDupes();
     renderChampion(first, ranked);
 
     const newest = Math.max(...chars.map((c) => c.updatedAt || 0));

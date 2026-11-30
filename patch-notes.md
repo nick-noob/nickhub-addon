@@ -78,6 +78,7 @@ The new awards are worked out on each sync, so a card appears once someone has s
 - **Empty realm:** if the realm comes back empty, the addon uses the realm already on file for that character, matched by its permanent ID. A new character takes the realm of another character on the same server.
 - **Merge:** the addon joins each split entry back into the original by that ID, so one entry has the full history again.
 - **Worker:** once every racer is on v3.5.0, it stops accepting entries with a blank realm (`REFUSE_BLANK_REALM`), so older versions can't bring the duplicates back. It stays off until then, so nobody's progress freezes.
+- **Notice:** while any duplicate remains, a note on the leaderboard explains it and names the characters still to update. It hides itself once they're all gone.
 - **Cleanup:** when a character syncs from v3.5.0 or later, the Worker deletes that racer's blank-realm copy of it. Each duplicate disappears on its owner's first sync after updating.
 - **Update needed:** racers need v3.5.0, and each character needs one login and sync to merge.
 
