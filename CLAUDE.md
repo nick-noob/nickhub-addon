@@ -18,8 +18,8 @@ WoW Forever launches **2026-11-04 at 3:00 PM PT** (23:00 UTC). The site shows a 
 | `uploader/` | Python uploader (standard library only) that watches the SavedVariables file and POSTs it |
 | `site/src/worker.js` | Cloudflare Worker: `POST /api/ingest` (Bearer password), `GET /api/summary`, `GET /api/char/<key>`, `GET /api/data`, and static assets for everything else |
 | `scripts/racers.py` | Mac-only tool that adds, lists and revokes per-racer upload passwords (hashed in KV), writes each racer's `config.json` into the gitignored `racers/` folder, and packages it with `release/NickHub.exe` into a zip to send |
-| `uploader/nickhub_app.py` | The racers' app, built into `NickHub.exe`. It finds WoW Forever, installs or updates the bundled addon, and watches and uploads every account's saved file. `--test` (run by `Test my setup.bat` in racer zips) checks the password with an empty upload, plus WoW and the addon. `--check` is a dry run |
-| `.github/workflows/build-app.yml` | Builds `NickHub.exe` on Windows with PyInstaller, smoke-tests it against a fake WoW install, and attaches it to published releases |
+| `uploader/nickhub_app.py` | The racers' app, built into `NickHub.exe`. It finds WoW Forever, installs the newer of its built-in addon and the latest release's `NickHubTracker.zip` (never downgrading), and watches and uploads every account's saved file. `--test` (run by `Test my setup.bat` in racer zips) checks the password with an empty upload, plus WoW and the addon. `--check` is a dry run |
+| `.github/workflows/build-app.yml` | Builds the app on Windows with PyInstaller as a folder (`--onedir`, which Defender flags less than a single exe), smoke-tests it against a fake WoW install (including the addon self-update), and attaches `NickHub-app.zip` to published releases |
 | `site/public/` | `index.html` (leaderboard home page with the launch countdown), `racer.html` (one racer's profile, served at `/<racer-name>`; `/racer?demo` shows `demo.json`), `how-it-works.html`, `how-the-race-works.html`, favicons |
 | `tools/` | Simulator: runs the real addon against a fake WoW API (`python tools/run_sim.py`, needs `pip install lupa`). It generated `site/public/demo.json` |
 | `patch-notes.md` | Every issue found and fixed, newest first, plus known limits. Add an entry for each fix or release |
@@ -65,7 +65,8 @@ From Windows, commit and push site changes, then ask Nick to deploy them from th
 - **Release steps:**
   1. Bump the `.toc` Version and rebuild `release/NickHubTracker.zip`.
   2. Run `gh release create v<version> release/NickHubTracker.zip --title "NickHub Tracker v<version>" --notes-file release/release-notes.md`.
-  3. About 5 minutes later, run `python3 scripts/racers.py package`. It fetches the matching exe.
+  3. Addon-only changes need nothing more: each racer's app installs the new addon the next time it starts.
+  4. Only when `uploader/` changes: about 5 minutes after publishing, run `python3 scripts/racers.py package` (it fetches the matching `NickHub-app.zip`) and send the zips.
 
 ### Windows setup steps (summary)
 1. **Install the tools:** GitHub Desktop, and Python from python.org with "Add python.exe to PATH" ticked.
@@ -85,7 +86,7 @@ From Windows, commit and push site changes, then ask Nick to deploy them from th
    - Rerun the install with `-Flavor _forever_` and point `config.json` at the Forever folder.
    - Log in as Shrim Pina with the addon already installed, so it captures everything from level 1.
 
-If the addon shows as **out of date**, tick "Load out of date AddOns". **Incompatible** means the client's interface number is missing from the `.toc` Interface line, and the checkbox can't override it. The number comes from the version at the bottom-left of the login screen (1.60.1 → 16001) or `/dump select(4, GetBuildInfo())`. Forever shipped as 1.60.1 (build 70755) on 2026-11-02, and the `.toc` lists 16000–16005 to cover launch-day patches. A `.toc` change also needs a new release and re-sent racer zips, because `NickHub.exe` bundles the addon.
+If the addon shows as **out of date**, tick "Load out of date AddOns". **Incompatible** means the client's interface number is missing from the `.toc` Interface line, and the checkbox can't override it. The number comes from the version at the bottom-left of the login screen (1.60.1 → 16001) or `/dump select(4, GetBuildInfo())`. Forever shipped as 1.60.1 (build 70755) on 2026-11-02, and the `.toc` lists 16000–16005 to cover launch-day patches. A `.toc` change needs a new release, which racers' apps pick up by themselves from v3.6.0 on.
 
 ## WoW Forever client quirks (found on launch day, 2026-11-04)
 

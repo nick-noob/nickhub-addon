@@ -118,15 +118,15 @@ python3 scripts/racers.py list                      # who's registered
 python3 scripts/racers.py revoke "Character Name"   # their password stops working; their stats stay
 ```
 
-`add` writes `racers/<name>/config.json` and builds `racers/<name>/NickHub-<name>-v<version>.zip`. The version comes from the `## Version:` line in `addon/NickHubTracker/NickHubTracker.toc`. `package` checks that `release/NickHub.exe` is that release's build and downloads it if not, so publish the release before packaging. That zip holds the app, their config and a "Start here" note. Send it to the friend privately (a Discord DM or Google Drive share works; Gmail blocks `.exe` files). It contains their password, and the `racers/` and `release/` folders are gitignored so neither can be committed. To replace a lost password, revoke it and add the friend again. Your own `INGEST_TOKEN` stays the admin password and can update any character.
+`add` writes `racers/<name>/config.json` and builds `racers/<name>/NickHub-<name>-v<version>.zip`. The version comes from the `## Version:` line in `addon/NickHubTracker/NickHubTracker.toc`. `package` checks that `release/NickHub-app.zip` is that release's build and downloads it if not, so publish the release before packaging. That zip holds the app, their config and a "Start here" note. Send it to the friend privately (a Discord DM or Google Drive share works; Gmail blocks `.exe` files). It contains their password, and the `racers/` and `release/` folders are gitignored so neither can be committed. To replace a lost password, revoke it and add the friend again. Your own `INGEST_TOKEN` stays the admin password and can update any character.
 
 ### The racer app (NickHub.exe)
 
-`uploader/nickhub_app.py` is the uploader for friends, built into a single `NickHub.exe` by GitHub Actions (`.github/workflows/build-app.yml`). The build also smoke-tests the exe on Windows against a fake WoW install. Each push that touches `uploader/` or `addon/` produces a build artifact, and publishing a GitHub release attaches `NickHub.exe` to it.
+`uploader/nickhub_app.py` is the uploader for friends. GitHub Actions (`.github/workflows/build-app.yml`) builds it into a folder, `NickHub.exe` plus `_internal\`, because Windows Defender flags a folder build far less often than a single self-unpacking exe. The build also smoke-tests the app on Windows against a fake WoW install. Each push that touches `uploader/` or `addon/` produces a build artifact, and publishing a GitHub release attaches `NickHub-app.zip` to it.
 
 When a friend double-clicks it, it:
 1. Finds WoW Forever, checking the registry and the usual install folders on every drive, and asks for the folder if it can't find one.
-2. Installs or updates the bundled addon in `Interface\AddOns`.
+2. Installs or updates the addon in `Interface\AddOns`. It downloads the latest release's `NickHubTracker.zip` and uses whichever is newer, that or its own built-in copy. It never replaces a newer installed version, and it falls back to its built-in copy if GitHub can't be reached. So an addon fix reaches racers when you publish a release, with no new zip to send.
 3. Watches every WoW account's saved file and uploads changes, like the uploader you run.
 
 Each racer's zip also has `Test my setup.bat`, which runs `NickHub.exe --test`. That checks their config, has nickhub.com accept their password with an empty upload (nothing reaches the leaderboard), finds WoW Forever and installs the addon, then lists anything to fix. `NickHub.exe --check` is a dry run that shows what would be uploaded.

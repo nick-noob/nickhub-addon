@@ -19,8 +19,11 @@ import os
 import shutil
 import string
 import sys
+import tempfile
 import time
 import urllib.error
+import urllib.request
+import zipfile
 
 import nickhub_uploader as up
 
@@ -29,18 +32,34 @@ HERE = os.path.dirname(sys.executable if FROZEN else os.path.abspath(__file__))
 # PyInstaller unpacks bundled data to sys._MEIPASS; from source, use the repo's addon folder
 ADDON_SRC = os.path.join(getattr(sys, "_MEIPASS", ""), "NickHubTracker") if FROZEN else os.path.join(HERE, "..", "addon", "NickHubTracker")
 FLAVOR = "_forever_"
+# the newest released addon; the app installs it when it's newer than its own copy, so most fixes
+# reach racers without a new NickHub.exe. NICKHUB_ADDON_URL overrides it for tests
+ADDON_URL = os.environ.get("NICKHUB_ADDON_URL") or "https://github.com/nick-noob/nickhub-addon/releases/latest/download/NickHubTracker.zip"
 
 
-def release():
-    """The release this app was built for: the bundled addon's .toc Version line, e.g. "3.3.0"."""
+def addon_version(folder):
+    """An addon folder's .toc Version line, e.g. "3.6.0", or None."""
     try:
-        with open(os.path.join(ADDON_SRC, "NickHubTracker.toc"), encoding="utf-8") as fh:
+        with open(os.path.join(folder, "NickHubTracker.toc"), encoding="utf-8") as fh:
             for line in fh:
                 if line.startswith("## Version:"):
                     return line.split(":", 1)[1].strip()
     except OSError:
         pass
-    return "?"
+    return None
+
+
+def release():
+    """The release this app was built for: its bundled addon's version."""
+    return addon_version(ADDON_SRC) or "?"
+
+
+def version_key(v):
+    """ "3.10.0" sorts after "3.9.1"; anything unreadable sorts first."""
+    try:
+        return tuple(int(x) for x in (v or "").split("."))
+    except ValueError:
+        return ()
 
 
 def say(text=""):
@@ -173,18 +192,48 @@ def file_hashes(root):
     return out
 
 
+def fetch_latest_addon(workdir):
+    """Download the newest released addon into workdir. Returns its folder, or None if that fails."""
+    try:
+        with urllib.request.urlopen(ADDON_URL, timeout=15) as resp:
+            data = resp.read(5 * 1024 * 1024)
+        path = os.path.join(workdir, "NickHubTracker.zip")
+        with open(path, "wb") as fh:
+            fh.write(data)
+        with zipfile.ZipFile(path) as z:
+            for name in z.namelist():
+                # only the addon's own files, and nothing that could land outside workdir
+                if name.startswith("NickHubTracker/") and ".." not in name.split("/") and not os.path.isabs(name):
+                    z.extract(name, workdir)
+        folder = os.path.join(workdir, "NickHubTracker")
+        return folder if addon_version(folder) else None
+    except (OSError, ValueError, zipfile.BadZipFile, urllib.error.URLError):
+        return None
+
+
 def install_addon(game):
     dest = os.path.join(game, "Interface", "AddOns", "NickHubTracker")
     if os.path.islink(dest) or (hasattr(os.path, "isjunction") and os.path.isjunction(dest)):
         return "linked to a development copy, left alone"
-    want = file_hashes(ADDON_SRC)
-    if not want:
-        fail("This app is missing its copy of the addon. Download NickHub.exe again.")
-    have = file_hashes(dest) if os.path.isdir(dest) else {}
-    if all(have.get(k) == v for k, v in want.items()):
-        return "up to date"
-    shutil.copytree(ADDON_SRC, dest, dirs_exist_ok=True)
-    return "updated (type /reload in game if you're logged in)" if have else "installed"
+    if not file_hashes(ADDON_SRC):
+        fail("This app is missing its copy of the addon. Download NickHub again.")
+    with tempfile.TemporaryDirectory() as tmp:
+        # the newest of this app's copy and the latest release; never older than what's installed
+        best, note = ADDON_SRC, ""
+        latest = fetch_latest_addon(tmp)
+        if latest is None:
+            note = " (couldn't check GitHub for a newer one)"
+        elif version_key(addon_version(latest)) > version_key(addon_version(ADDON_SRC)):
+            best = latest
+        v, have_v = addon_version(best), addon_version(dest)
+        if have_v and version_key(have_v) > version_key(v):
+            return f"v{have_v}, newer than this app's copy, left alone"
+        want = file_hashes(best)
+        have = file_hashes(dest) if os.path.isdir(dest) else {}
+        if all(have.get(k) == h for k, h in want.items()):
+            return f"up to date (v{v}){note}"
+        shutil.copytree(best, dest, dirs_exist_ok=True)
+        return (f"updated to v{v} (type /reload in game if you're logged in)" if have else f"installed v{v}") + note
 
 
 # --------------------------------------------------------------------------

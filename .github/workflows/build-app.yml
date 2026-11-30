@@ -1,5 +1,6 @@
-# Builds NickHub.exe (the racers' double-click uploader) on Windows, smoke-tests it
-# against a fake WoW install, and attaches it to any GitHub release that's published.
+# Builds the NickHub app (the racers' double-click uploader) on Windows as a folder (NickHub.exe plus
+# _internal\, which Windows Defender flags far less than a one-file exe), smoke-tests it against a fake
+# WoW install, and attaches it to any published GitHub release as NickHub-app.zip.
 name: Build NickHub app
 
 on:
@@ -35,8 +36,8 @@ jobs:
       - name: Install PyInstaller
         run: python -m pip install pyinstaller==6.11.1
 
-      - name: Build NickHub.exe
-        run: pyinstaller --onefile --console --name NickHub --add-data "addon/NickHubTracker;NickHubTracker" uploader/nickhub_app.py
+      - name: Build the NickHub app
+        run: pyinstaller --onedir --console --name NickHub --add-data "addon/NickHubTracker;NickHubTracker" uploader/nickhub_app.py
 
       - name: Smoke test against a fake WoW install
         shell: pwsh
@@ -57,7 +58,7 @@ jobs:
           $cfg = Join-Path $env:RUNNER_TEMP "config.json"
           '{"endpoint": "https://example.invalid/api/ingest", "token": "ci-only", "character": "Ci Racer"}' | Set-Content $cfg
 
-          $out = & .\dist\NickHub.exe --check --wow-dir $wow --config $cfg | Out-String
+          $out = & .\dist\NickHub\NickHub.exe --check --wow-dir $wow --config $cfg | Out-String
           Write-Host $out
           if ($LASTEXITCODE -ne 0) { throw "NickHub.exe exited with $LASTEXITCODE" }
           if ($out -notmatch "NickHub v\d+\.\d+\.\d+") { throw "the app didn't show its version" }
@@ -67,22 +68,42 @@ jobs:
           if ($out -notmatch "Forever-Some Alt") { throw "the racer's other characters weren't included" }
           if ($out -match "Forever-Some:") { throw "an old first-name entry without a guid was uploaded" }
 
-          $again = & .\dist\NickHub.exe --check --wow-dir $wow --config $cfg | Out-String
+          $again = & .\dist\NickHub\NickHub.exe --check --wow-dir $wow --config $cfg | Out-String
           if ($again -notmatch "Addon: up to date") { throw "second run reinstalled the addon" }
 
           # the setup test must finish without waiting for Enter, and report an unreachable site
-          $t = & .\dist\NickHub.exe --test --wow-dir $wow --config $cfg | Out-String
+          $t = & .\dist\NickHub\NickHub.exe --test --wow-dir $wow --config $cfg | Out-String
           Write-Host $t
           if ($t -notmatch "WoW Forever found") { throw "setup test didn't find WoW" }
           if ($t -notmatch "Couldn't reach nickhub.com") { throw "setup test didn't report the unreachable site" }
 
+          # a newer addon on GitHub gets installed, and is never downgraded afterwards
+          $src = Join-Path $env:RUNNER_TEMP "newer"
+          Copy-Item -Recurse addon/NickHubTracker (Join-Path $src "NickHubTracker")
+          $toc = Join-Path $src "NickHubTracker\NickHubTracker.toc"
+          (Get-Content $toc) -replace '^## Version:.*', '## Version: 99.0.0' | Set-Content $toc
+          $zip = Join-Path $env:RUNNER_TEMP "newer.zip"
+          Compress-Archive -Path (Join-Path $src "NickHubTracker") -DestinationPath $zip
+          $env:NICKHUB_ADDON_URL = ([Uri]$zip).AbsoluteUri
+          $up = & .\dist\NickHub\NickHub.exe --check --wow-dir $wow --config $cfg | Out-String
+          Write-Host $up
+          if ($up -notmatch "Addon: updated to v99\.0\.0") { throw "the newer addon from the release wasn't installed" }
+          $env:NICKHUB_ADDON_URL = "http://127.0.0.1:9/none.zip"
+          $down = & .\dist\NickHub\NickHub.exe --check --wow-dir $wow --config $cfg | Out-String
+          if ($down -notmatch "newer than this app's copy, left alone") { throw "the app downgraded a newer addon" }
+          Remove-Item Env:NICKHUB_ADDON_URL
+
+      - name: Zip the app
+        shell: pwsh
+        run: Compress-Archive -Path dist\NickHub -DestinationPath NickHub-app.zip
+
       - uses: actions/upload-artifact@v4
         with:
           name: NickHub
-          path: dist/NickHub.exe
+          path: NickHub-app.zip
 
       - name: Attach to the release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/NickHub.exe --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" NickHub-app.zip --clobber

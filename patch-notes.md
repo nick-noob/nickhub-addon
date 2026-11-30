@@ -40,6 +40,12 @@ The new awards are worked out on each sync, so a card appears once someone has s
 
 **Fix:** the addon (v3.6.0) ignores that reading, because real spending is tracked as it happens. Until then, the site falls back to the gold recorded at the latest level-up.
 
+**Issue found along the way:** Chrome blocked the v3.5.0 racer zips with "Failed - Virus detected". Windows Defender's machine-learning check flagged that build of `NickHub.exe`. That's a false positive, and new unsigned one-file PyInstaller exes get it at random.
+
+**Fix:**
+- **Folder build:** the app is now `NickHub.exe` plus an `_internal` folder, which Defender flags far less often. It's attached to releases as `NickHub-app.zip`.
+- **Self-updating addon:** each time the app starts, it fetches the latest release's addon and installs it if it's newer than its own copy. It never downgrades. From now on, addon fixes reach racers when Nick publishes a release, with no new zip or new exe. Racers need this one last zip to get there.
+
 ---
 
 ## Site: Undead shows as Undead (Nov 29)

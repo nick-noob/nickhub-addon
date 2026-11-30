@@ -3,13 +3,13 @@
 Manage race passwords for nickhub.com. Run on the Mac, where Wrangler is logged in to Cloudflare.
 
     python3 scripts/racers.py add "Character Name"      # new password + racers/<name>/config.json
-    python3 scripts/racers.py package "Character Name"  # zip NickHub.exe + their config to send them
+    python3 scripts/racers.py package "Character Name"  # zip the NickHub app + their config to send them
     python3 scripts/racers.py package                   # rebuild every racer's zip
     python3 scripts/racers.py list                      # who's registered
     python3 scripts/racers.py revoke "Character Name"   # the old password stops working
 
 `package` (also run by `add`) builds zips for the release named by the addon's .toc Version line,
-e.g. NickHub-shrim-pina-v3.3.0.zip. It checks release/NickHub.exe against that GitHub release
+e.g. NickHub-shrim-pina-v3.6.0.zip. It checks release/NickHub-app.zip against that GitHub release
 and downloads the right build if it's missing or different, so publish the release first.
 
 Each password is stored in Cloudflare KV only as a SHA-256 hash, tied to the racer's main. Their
@@ -34,7 +34,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "site")
 RACERS = os.path.join(ROOT, "racers")
-EXE = os.path.join(ROOT, "release", "NickHub.exe")
+APP = os.path.join(ROOT, "release", "NickHub-app.zip")  # the app folder: NickHub.exe plus _internal\
 TOC = os.path.join(ROOT, "addon", "NickHubTracker", "NickHubTracker.toc")
 PREFIX = "racer:"
 
@@ -46,12 +46,16 @@ START_HERE = """NickHub v{version}: racing as {name}
 2. Double-click NickHub.exe before you log in to WoW Forever.
    Windows may say "Windows protected your PC". Click More info, then Run anyway.
    It finds WoW, installs the NickHub Tracker addon, and keeps it up to date.
+   Keep NickHub.exe and the _internal folder next to each other; the app needs both.
 3. Leave the NickHub window open while you play.
 4. In game, type /nh sync whenever you want nickhub.com updated. Logging out works too.
 
 Optional: enemy nameplates on (press V) help a little. Your kills count either way,
 and targeting a mob teaches the addon its type and level. Nameplates also catch
 mobs you kill without ever targeting, like extras in an AoE pull.
+
+Addon updates install themselves: each time NickHub.exe starts, it fetches the
+newest addon. After an update, type /reload in game if you're already logged in.
 
 If it can't find WoW, it asks you to paste your World of Warcraft folder,
 the one that contains _forever_. It remembers it after that.
@@ -126,7 +130,7 @@ def add(name, where):
 
 
 def release_version():
-    """The release being packaged: the addon's .toc Version line, which NickHub.exe also reports."""
+    """The release being packaged: the addon's .toc Version line, which the app also reports."""
     with open(TOC, encoding="utf-8") as fh:
         for line in fh:
             if line.startswith("## Version:"):
@@ -139,24 +143,24 @@ def file_sha256(path):
         return hashlib.sha256(fh.read()).hexdigest()
 
 
-def ensure_exe(version):
-    """Make release/NickHub.exe the build attached to GitHub release v<version>."""
+def ensure_app(version):
+    """Make release/NickHub-app.zip the build attached to GitHub release v<version>."""
     tag = "v" + version
     res = subprocess.run(["gh", "release", "view", tag, "--json", "assets"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if res.returncode != 0:
         sys.exit(f"GitHub has no release {tag} yet. Publish it first:\n"
                  f'  gh release create {tag} release/NickHubTracker.zip --title "NickHub Tracker {tag}" --notes-file release/release-notes.md')
-    exe = next((a for a in json.loads(res.stdout)["assets"] if a["name"] == "NickHub.exe"), None)
-    if not exe:
-        sys.exit(f"Release {tag} doesn't have NickHub.exe yet. The build takes about 5 minutes, so try again then.")
-    want = (exe.get("digest") or "").removeprefix("sha256:")
-    if want and os.path.exists(EXE) and file_sha256(EXE) == want:
+    asset = next((a for a in json.loads(res.stdout)["assets"] if a["name"] == "NickHub-app.zip"), None)
+    if not asset:
+        sys.exit(f"Release {tag} doesn't have NickHub-app.zip yet. The build takes about 5 minutes, so try again then.")
+    want = (asset.get("digest") or "").removeprefix("sha256:")
+    if want and os.path.exists(APP) and file_sha256(APP) == want:
         return
-    print(f"Downloading NickHub.exe from {tag}...")
-    subprocess.run(["gh", "release", "download", tag, "--pattern", "NickHub.exe", "--dir", os.path.dirname(EXE), "--clobber"],
+    print(f"Downloading NickHub-app.zip from {tag}...")
+    subprocess.run(["gh", "release", "download", tag, "--pattern", "NickHub-app.zip", "--dir", os.path.dirname(APP), "--clobber"],
                    check=True, stdin=subprocess.DEVNULL)
-    if want and file_sha256(EXE) != want:
-        sys.exit(f"The downloaded NickHub.exe doesn't match release {tag}. Try again.")
+    if want and file_sha256(APP) != want:
+        sys.exit(f"The downloaded NickHub-app.zip doesn't match release {tag}. Try again.")
 
 
 def package(name, version=None):
@@ -166,13 +170,16 @@ def package(name, version=None):
         sys.exit(f"No config for {name} at {os.path.relpath(cfg, ROOT)}. Run `add` first.")
     if version is None:
         version = release_version()
-        ensure_exe(version)
+        ensure_app(version)
     for old in os.listdir(folder):  # an older version's zip would only cause mix-ups
         if old.startswith("NickHub-") and old.endswith(".zip"):
             os.remove(os.path.join(folder, old))
     out = os.path.join(folder, f"NickHub-{slug(name)}-v{version}.zip")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        z.write(EXE, "NickHub/NickHub.exe")
+        with zipfile.ZipFile(APP) as app:  # NickHub/NickHub.exe and NickHub/_internal/...
+            for item in app.infolist():
+                if item.filename.startswith("NickHub/") and not item.is_dir():
+                    z.writestr(item.filename, app.read(item))
         z.write(cfg, "NickHub/config.json")
         z.writestr("NickHub/Start here.txt", START_HERE.format(name=name, version=version).replace("\n", "\r\n"))
         z.writestr("NickHub/Test my setup.bat", TEST_BAT)
@@ -182,7 +189,7 @@ def package(name, version=None):
 
 def package_all():
     version = release_version()
-    ensure_exe(version)
+    ensure_app(version)
     names = []
     for d in sorted(os.listdir(RACERS)) if os.path.isdir(RACERS) else []:
         cfg = os.path.join(RACERS, d, "config.json")
