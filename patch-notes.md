@@ -45,7 +45,7 @@ These are open, or are limits of the WoW Forever client rather than bugs we can 
 **Fix:**
 - **Empty realm:** if the realm comes back empty, the addon uses the realm already on file for that character, matched by its permanent ID. A new character takes the realm of another character on the same server.
 - **Merge:** the addon joins each split entry back into the original by that ID, so one entry has the full history again.
-- **Worker:** it no longer accepts entries with a blank realm, so older versions can't bring the duplicates back.
+- **Worker:** once every racer is on v3.5.0, it stops accepting entries with a blank realm (`REFUSE_BLANK_REALM`), so older versions can't bring the duplicates back. It stays off until then, so nobody's progress freezes.
 - **Update needed:** racers need v3.5.0. The blank-realm entries are deleted from the site once everyone has updated and synced.
 
 ---

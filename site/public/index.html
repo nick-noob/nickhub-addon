@@ -358,16 +358,17 @@ footer a { color: inherit; }
       <div class="foot"><span>${finishers > 1 ? `${finishers} racers have finished.` : "Everyone else is still racing for the podium."}</span>
         <button class="again" type="button">Celebrate again</button></div>`;
     box.querySelector(".again").addEventListener("click", confetti);
-    // confetti once per visitor for each winner, and live for anyone watching when the winning sync lands
-    if (first.key !== champKey) {
-      const seenKey = "nickhub-celebrated:" + first.key;
+    // confetti once per visitor for each winner, and live for anyone watching when the winning sync lands.
+    // Keyed by name: a winner on a pre-v3.5.0 addon finishes under a "-<name>" entry that later merges
+    if (slug(first.name) !== champKey) {
+      const seenKey = "nickhub-celebrated:" + slug(first.name);
       let seen = false;
       try { seen = !first.preview && localStorage.getItem(seenKey) === "1"; } catch (e) {}
       if (!seen) {
         confetti();
         try { if (!first.preview) localStorage.setItem(seenKey, "1"); } catch (e) {}
       }
-      champKey = first.key;
+      champKey = slug(first.name);
     }
   }
 

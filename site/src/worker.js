@@ -16,6 +16,10 @@
 
 const MAX_BYTES = 20 * 1024 * 1024;
 
+// Turn on once every racer runs v3.5.0 (then delete the "-<name>" rows). Until then, racers on older
+// versions keep uploading to their realm-less "-<name>" entry, which is where their progress is
+const REFUSE_BLANK_REALM = false;
+
 function json(body, status = 200, extra = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -110,7 +114,7 @@ async function ingest(request, env) {
   for (const [key, c] of Object.entries(body.chars)) {
     // a key with no realm ("-Shrim Pina") came from an addon before v3.5.0 after Forever's Nov 20
     // patch blanked realm names; v3.5.0 folds it back into the character's own key
-    if (!c || typeof c !== "object" || key.startsWith("-")) { skipped.push(key); continue; }
+    if (!c || typeof c !== "object" || (REFUSE_BLANK_REALM && key.startsWith("-"))) { skipped.push(key); continue; }
     const primary = isMain(key, main);
     if (primary && !who.admin) c.name = who.character;
     // WoW Forever reports a wrong level (5 too low) at logout, and older addons saved it, so a
